@@ -33,6 +33,30 @@ module tb_top_carpark;
 
     always #10 CLOCK_50 = ~CLOCK_50; // 50 MHz (20 ns period)
 
+    // UART TX Monitor: decodes bytes transmitted by FPGA on GPIO_0[3] (16 clks/bit in SIM_MODE=1)
+    reg [7:0] mon_byte;
+    integer   mon_bit;
+    initial begin
+        @(posedge KEY[0]);
+        forever begin
+            @(negedge GPIO_0[3]); // Wait for start bit
+            repeat(8) @(posedge CLOCK_50); // Sample mid-start bit
+            if (GPIO_0[3] == 1'b0) begin
+                for (mon_bit = 0; mon_bit < 8; mon_bit = mon_bit + 1) begin
+                    repeat(16) @(posedge CLOCK_50);
+                    mon_byte[mon_bit] = GPIO_0[3];
+                end
+                repeat(16) @(posedge CLOCK_50); // Stop bit
+                if (mon_byte == 8'h53)
+                    $write("[UART TX Packet]: S");
+                else if (mon_byte == 8'h0A)
+                    $display("<LF>");
+                else
+                    $write("%c", mon_byte);
+            end
+        end
+    end
+
     task press_key(input integer idx);
         begin
             KEY[idx] = 1'b0;

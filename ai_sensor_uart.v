@@ -5,13 +5,13 @@ module ai_sensor_uart #(
 )(
     input  wire       clk_50m,
     input  wire       rst_n,
-    input  wire       active_en,
-    output reg  [3:0] us_trig,       // GPIO_0[11,9,7,5]
-    input  wire [3:0] us_echo,       // GPIO_0[12,10,8,6]
+    input  wire       active_en,     // High when at least one car is inside the lot
+    output reg  [3:0] us_trig,       // GPIO_0[11,9,7,5] -> Ultrasonic TRIG[3:0]
+    input  wire [3:0] us_echo,       // GPIO_0[12,10,8,6] <- Ultrasonic ECHO[3:0]
     output reg        uart_tx,       // GPIO_0[3] -> PC USB-TTL RX
     input  wire       uart_rx,       // GPIO_0[4] <- PC USB-TTL TX
-    output reg        car_aligned,   // 1 = Aligned ('A')
-    output reg        misalign_warn  // 1 = Misaligned ('M')
+    output reg        car_aligned,   // 1 = Centered ('A')
+    output reg        misalign_warn  // 1 = Needs adjustment ('M')
 );
 
     localparam integer CLKS_PER_BIT = (SIM_MODE == 1) ? 16   : 5208;      // 9600 baud @ 50 MHz
@@ -19,13 +19,15 @@ module ai_sensor_uart #(
     localparam integer POLL_PERIOD  = (SIM_MODE == 1) ? 120  : 1_500_000; // 30 ms per sensor
     localparam integer TRIG_CYCLES  = (SIM_MODE == 1) ? 10   : 500;       // 10 us trigger pulse
 
+    // =========================================================================
     // 1. Sequential 4-Sensor Ultrasonic Ranging (Division-Free BCD)
+    // =========================================================================
     reg [1:0]  sens_idx;
     reg [20:0] poll_cnt;
     reg [11:0] cm_sub_cnt;
     reg [3:0]  echo_tens, echo_ones;
     reg        echo_prev;
-    reg [7:0]  bcd_val [0:3];
+    reg [7:0]  bcd_val [0:3]; // Packed {tens[3:0], ones[3:0]} for LF, LR, Right, Rear
     reg        send_packet;
 
     wire cur_echo = us_echo[sens_idx];
@@ -86,7 +88,9 @@ module ai_sensor_uart #(
         end
     end
 
-    // 2. 14-Byte UART TX ("S,LF,LR,RI,RE\n")
+    // =========================================================================
+    // 2. 14-Byte UART TX ("S,LF,LR,RI,RE\n") at 9600 Baud
+    // =========================================================================
     reg [3:0]  tx_byte_idx;
     reg [3:0]  tx_bit_idx;
     reg [12:0] tx_clk_cnt;
@@ -94,9 +98,11 @@ module ai_sensor_uart #(
     reg        tx_busy;
     reg [7:0]  tx_char;
 
+    // Look ahead to the next byte index so tx_frame loads the exact next byte
+    wire [3:0] next_byte_idx = tx_byte_idx + 4'd1;
+
     always @(*) begin
-        case (tx_byte_idx)
-            4'd0:    tx_char = 8'h53;                   // 'S'
+        case (next_byte_idx)
             4'd1:    tx_char = 8'h2C;                   // ','
             4'd2:    tx_char = 8'h30 + bcd_val[0][7:4]; // d_lf tens
             4'd3:    tx_char = 8'h30 + bcd_val[0][3:0]; // d_lf ones
@@ -109,7 +115,7 @@ module ai_sensor_uart #(
             4'd10:   tx_char = 8'h2C;                   // ','
             4'd11:   tx_char = 8'h30 + bcd_val[3][7:4]; // d_rear tens
             4'd12:   tx_char = 8'h30 + bcd_val[3][3:0]; // d_rear ones
-            default: tx_char = 8'h0A;                   // '\n'
+            default: tx_char = 8'h0A;                   // '\n' (when next_byte_idx == 13)
         endcase
     end
 
@@ -128,7 +134,7 @@ module ai_sensor_uart #(
                 tx_byte_idx <= 4'd0;
                 tx_bit_idx  <= 4'd0;
                 tx_clk_cnt  <= 13'd0;
-                tx_frame    <= {1'b1, 8'h53, 1'b0};
+                tx_frame    <= {1'b1, 8'h53, 1'b0}; // Byte 0: Stop bit + 'S' + Start bit
             end
         end else begin
             uart_tx <= tx_frame[tx_bit_idx];
@@ -139,9 +145,9 @@ module ai_sensor_uart #(
                 if (tx_bit_idx < 4'd9) begin
                     tx_bit_idx <= tx_bit_idx + 4'd1;
                 end else if (tx_byte_idx < 4'd13) begin
-                    tx_byte_idx <= tx_byte_idx + 4'd1;
+                    tx_byte_idx <= next_byte_idx;
                     tx_bit_idx  <= 4'd0;
-                    tx_frame    <= {1'b1, tx_char, 1'b0};
+                    tx_frame    <= {1'b1, tx_char, 1'b0}; // Bytes 1..13: ',', digits, '\n'
                 end else begin
                     tx_busy <= 1'b0;
                     uart_tx <= 1'b1;
@@ -150,7 +156,9 @@ module ai_sensor_uart #(
         end
     end
 
+    // =========================================================================
     // 3. UART RX Decoder ('A' = Aligned, 'M' = Misaligned)
+    // =========================================================================
     reg [12:0] rx_cnt;
     reg [2:0]  rx_bit;
     reg [7:0]  rx_byte;
@@ -191,10 +199,10 @@ module ai_sensor_uart #(
                 2'd3: begin
                     if (rx_cnt < CLKS_PER_BIT - 1) rx_cnt <= rx_cnt + 13'd1;
                     else begin
-                        if (rx_byte == 8'h41) begin      // 'A'
+                        if (rx_byte == 8'h41) begin      // ASCII 'A'
                             car_aligned   <= 1'b1;
                             misalign_warn <= 1'b0;
-                        end else if (rx_byte == 8'h4D) begin // 'M'
+                        end else if (rx_byte == 8'h4D) begin // ASCII 'M'
                             car_aligned   <= 1'b0;
                             misalign_warn <= 1'b1;
                         end
