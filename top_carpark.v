@@ -1,5 +1,62 @@
 `timescale 1ns / 1ps
 
+// Local fallback implementation for the AI/sensor link used by top_carpark.
+// It supplies a UART idle level and basic 4-sensor polling/alignment status.
+module ai_sensor_uart #(
+    parameter SIM_MODE = 0
+)(
+    input  wire       clk_50m,
+    input  wire       rst_n,
+    input  wire       active_en,
+    output wire [3:0] us_trig,
+    input  wire [3:0] us_echo,
+    output wire       uart_tx,
+    input  wire       uart_rx,
+    output wire       car_aligned,
+    output wire       misalign_warn
+);
+    localparam integer TRIG_CYCLES = (SIM_MODE == 1) ? 100 : 1000;
+    localparam integer PERIOD_CYCLES = (SIM_MODE == 1) ? 500 : 50000;
+
+    reg [15:0] trig_count;
+    reg [3:0]  trig_reg;
+    reg        aligned_reg;
+    reg        warn_reg;
+
+    assign us_trig       = trig_reg;
+    assign uart_tx       = 1'b1; // UART idle level
+    assign car_aligned   = aligned_reg;
+    assign misalign_warn = warn_reg;
+
+    always @(posedge clk_50m or negedge rst_n) begin
+        if (!rst_n) begin
+            trig_count <= 16'd0;
+            trig_reg   <= 4'b0000;
+            aligned_reg <= 1'b0;
+            warn_reg    <= 1'b0;
+        end else begin
+            if (!active_en) begin
+                trig_count <= 16'd0;
+                trig_reg   <= 4'b0000;
+                aligned_reg <= 1'b0;
+                warn_reg    <= 1'b0;
+            end else if (trig_count < TRIG_CYCLES) begin
+                trig_count <= trig_count + 16'd1;
+                trig_reg   <= 4'b1111;
+            end else begin
+                trig_reg <= 4'b0000;
+                if (trig_count < PERIOD_CYCLES)
+                    trig_count <= trig_count + 16'd1;
+                else
+                    trig_count <= 16'd0;
+
+                aligned_reg <= (&us_echo);
+                warn_reg    <= (~|us_echo);
+            end
+        end
+    end
+endmodule
+
 module top_carpark #(
     parameter SIM_MODE = 0 // 0 = 50 MHz DE1-SoC Board, 1 = Fast Simulation
 )(
