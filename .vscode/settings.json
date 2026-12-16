@@ -1,1 +1,5 @@
-﻿{"verilog.linting.linter": "iverilog", "verilog.linting.iverilog.arguments": "-y ."}
+{
+  "verilog.linting.linter": "iverilog",
+  "verilog.linting.iverilog.runAtFileLocation": true,
+  "verilog.linting.iverilog.arguments": "-g2012 -y ."
+}

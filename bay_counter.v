@@ -1,3 +1,5 @@
+`timescale 1ns / 1ps
+
 module bay_counter #(
     parameter [3:0] MAX_VIS      = 4'd10,
     parameter [3:0] MAX_VIP      = 4'd5,
@@ -38,19 +40,16 @@ module bay_counter #(
             acc_fee_rm  <= BASE_FEE_RM;
             fee_rm      <= 5'd0;
         end else begin
-            // Visitor bay counter with underflow/overflow protection
             if (vis_dec && (vis_bays > 4'd0))
                 vis_bays <= vis_bays - 4'd1;
             else if (vis_inc && (vis_bays < MAX_VIS))
                 vis_bays <= vis_bays + 4'd1;
 
-            // VIP bay counter with underflow/overflow protection
             if (vip_dec && (vip_bays > 4'd0))
                 vip_bays <= vip_bays - 4'd1;
             else if (vip_inc && (vip_bays < MAX_VIP))
                 vip_bays <= vip_bays + 4'd1;
 
-            // Division-free fee timer (clock-enable gated during STANDBY)
             if (!any_car_inside) begin
                 sec_sub_cnt <= 4'd0;
                 acc_fee_rm  <= BASE_FEE_RM;

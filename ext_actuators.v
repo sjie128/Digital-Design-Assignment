@@ -1,3 +1,5 @@
+`timescale 1ns / 1ps
+
 module ext_actuators (
     input  wire clk_50m,
     input  wire rst_n,
@@ -10,9 +12,9 @@ module ext_actuators (
     output reg  buzzer_out
 );
 
-    localparam [19:0] PWM_PERIOD  = 20'd999_999;
-    localparam [19:0] PULSE_CLOSE = 20'd50_000;  // 1.0 ms (0 deg)
-    localparam [19:0] PULSE_OPEN  = 20'd100_000; // 2.0 ms (90 deg)
+    localparam [19:0] PWM_PERIOD  = 20'd999_999; // 20 ms (50 Hz)
+    localparam [19:0] PULSE_CLOSE = 20'd50_000;  // 1.0 ms
+    localparam [19:0] PULSE_OPEN  = 20'd100_000; // 2.0 ms
 
     reg [19:0] pwm_cnt;
     reg [13:0] buzz_cnt;
@@ -25,7 +27,6 @@ module ext_actuators (
         end else begin
             pwm_cnt <= (pwm_cnt >= PWM_PERIOD) ? 20'd0 : (pwm_cnt + 20'd1);
 
-            // ~2 kHz acoustic alert tone during alarm or final 2s amber warning
             if (alarm_trig || warn_amber) begin
                 if (buzz_cnt >= 14'd12_499) begin
                     buzz_cnt   <= 14'd0;

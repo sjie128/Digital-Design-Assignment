@@ -1,3 +1,5 @@
+`timescale 1ns / 1ps
+
 module carpark_core #(
     parameter [3:0] MAX_VIS      = 4'd10,
     parameter [3:0] MAX_VIP      = 4'd5,
