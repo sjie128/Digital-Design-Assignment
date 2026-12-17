@@ -53,7 +53,7 @@ module bay_counter #(
             if (!any_car_inside) begin
                 sec_sub_cnt <= 4'd0;
                 acc_fee_rm  <= BASE_FEE_RM;
-            end else if (tick_1hz && !standby_en) begin
+            end else if (tick_1hz) begin
                 if (sec_sub_cnt >= (FEE_STEP_SEC - 4'd1)) begin
                     sec_sub_cnt <= 4'd0;
                     if (acc_fee_rm < MAX_FEE_RM)
