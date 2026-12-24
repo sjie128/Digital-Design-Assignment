@@ -1,47 +1,52 @@
 `timescale 1ns / 1ps
-
-module ext_actuators (
-    input  wire clk_50m,
-    input  wire rst_n,
-    input  wire entry_open,
-    input  wire exit_open,
-    input  wire alarm_trig,
-    input  wire warn_amber,
-    output wire servo_entry,
-    output wire servo_exit,
-    output reg  buzzer_out
+module ext_actuators #(
+    parameter SIM_MODE=0,
+    parameter [19:0] FRAME_CYCLES=(SIM_MODE==1)?20'd40:20'd1000000,
+    parameter [19:0] CLOSE_CYCLES=(SIM_MODE==1)?20'd2:20'd50000,
+    parameter [19:0] OPEN_CYCLES=(SIM_MODE==1)?20'd4:20'd100000,
+    parameter [13:0] BUZZ_HALF_CYCLES=(SIM_MODE==1)?4:12500
+)(
+    input wire clk_50m, rst_n, tick_1khz,
+    input wire entry_open, exit_open, alarm_trig, warn_amber, emergency,
+    output wire servo_entry, servo_exit,
+    output reg buzzer_out
 );
-
-    localparam [19:0] PWM_PERIOD  = 20'd999_999; // 20 ms (50 Hz)
-    localparam [19:0] PULSE_CLOSE = 20'd50_000;  // 1.0 ms
-    localparam [19:0] PULSE_OPEN  = 20'd100_000; // 2.0 ms
-
     reg [19:0] pwm_cnt;
+    reg entry_latched, exit_latched, frame_valid;
     reg [13:0] buzz_cnt;
+    reg [9:0] pattern_ms;
+    reg [1:0] last_mode;
+    wire [1:0] mode=emergency ? 2'd3 : alarm_trig ? 2'd2 : warn_amber ? 2'd1 : 2'd0;
+    wire sound_enable=(mode==3) || (mode==2 && pattern_ms<125) ||
+                      (mode==1 && pattern_ms<200);
 
     always @(posedge clk_50m or negedge rst_n) begin
         if (!rst_n) begin
-            pwm_cnt    <= 20'd0;
-            buzz_cnt   <= 14'd0;
-            buzzer_out <= 1'b0;
+            pwm_cnt<=0; entry_latched<=0; exit_latched<=0; frame_valid<=0;
+            buzz_cnt<=0; buzzer_out<=0; pattern_ms<=0; last_mode<=0;
         end else begin
-            pwm_cnt <= (pwm_cnt >= PWM_PERIOD) ? 20'd0 : (pwm_cnt + 20'd1);
+            // Apply new position only between complete PWM frames.
+            if (!frame_valid || pwm_cnt==FRAME_CYCLES-1'b1) begin
+                pwm_cnt<=0; entry_latched<=entry_open; exit_latched<=exit_open; frame_valid<=1;
+            end else pwm_cnt<=pwm_cnt+1'b1;
 
-            if (alarm_trig || warn_amber) begin
-                if (buzz_cnt >= 14'd12_499) begin
-                    buzz_cnt   <= 14'd0;
-                    buzzer_out <= ~buzzer_out;
-                end else begin
-                    buzz_cnt <= buzz_cnt + 14'd1;
-                end
+            last_mode<=mode;
+            if (mode!=last_mode) begin
+                pattern_ms<=0; buzz_cnt<=0; buzzer_out<=0;
             end else begin
-                buzz_cnt   <= 14'd0;
-                buzzer_out <= 1'b0;
+                if (tick_1khz) begin
+                    if ((mode==1 && pattern_ms<999) || (mode==2 && pattern_ms<249))
+                        pattern_ms<=pattern_ms+1'b1;
+                    else pattern_ms<=0;
+                end
+                if (!sound_enable) begin buzz_cnt<=0; buzzer_out<=0; end
+                else if (buzz_cnt>=BUZZ_HALF_CYCLES-1'b1) begin
+                    buzz_cnt<=0; buzzer_out<=!buzzer_out;
+                end else buzz_cnt<=buzz_cnt+1'b1;
             end
         end
     end
-
-    assign servo_entry = (pwm_cnt < (entry_open ? PULSE_OPEN : PULSE_CLOSE));
-    assign servo_exit  = (pwm_cnt < (exit_open  ? PULSE_OPEN : PULSE_CLOSE));
-
+    // Reset explicitly disables the pulses; actual positions require calibration.
+    assign servo_entry=rst_n && frame_valid && pwm_cnt<(entry_latched?OPEN_CYCLES:CLOSE_CYCLES);
+    assign servo_exit =rst_n && frame_valid && pwm_cnt<(exit_latched ?OPEN_CYCLES:CLOSE_CYCLES);
 endmodule
