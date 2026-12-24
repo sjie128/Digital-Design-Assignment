@@ -10,19 +10,20 @@ module clk_input_cond #(
     input  wire key_clr_n,
     input  wire sw_tailgate,
     output reg  tick_1hz,
+    output reg  tick_1khz,
     output wire entry_pulse,
     output wire exit_pulse,
     output wire alarm_clr_pulse,
     output wire tailgate_pulse
 );
 
-    localparam integer KHZ_MAX = (SIM_MODE == 1) ? 1  : 49_999;
-    localparam integer HZ_MAX  = (SIM_MODE == 1) ? 3  : 999;
+    localparam [15:0] KHZ_MAX = (SIM_MODE == 1) ? 1  : 49_999;
+    // 1000 logical milliseconds per logical second, even in simulation.
+    localparam [9:0] HZ_MAX  = 999;
     localparam [4:0]   DB_MS   = (SIM_MODE == 1) ? 5'd2 : 5'd20;
 
     reg [15:0] khz_cnt;
     reg [9:0]  hz_cnt;
-    reg        tick_1khz;
 
     always @(posedge clk_50m or negedge rst_n) begin
         if (!rst_n) begin
@@ -79,7 +80,7 @@ module clk_input_cond #(
             if (tick_1khz) begin
                 if (sync_entry[1] == entry_clean)
                     db_entry_cnt <= 5'd0;
-                else if (db_entry_cnt >= DB_MS) begin
+                else if (db_entry_cnt >= DB_MS - 1) begin
                     entry_clean  <= sync_entry[1];
                     db_entry_cnt <= 5'd0;
                 end else
@@ -87,7 +88,7 @@ module clk_input_cond #(
 
                 if (sync_exit[1] == exit_clean)
                     db_exit_cnt <= 5'd0;
-                else if (db_exit_cnt >= DB_MS) begin
+                else if (db_exit_cnt >= DB_MS - 1) begin
                     exit_clean  <= sync_exit[1];
                     db_exit_cnt <= 5'd0;
                 end else
@@ -95,7 +96,7 @@ module clk_input_cond #(
 
                 if (sync_clr[1] == clr_clean)
                     db_clr_cnt <= 5'd0;
-                else if (db_clr_cnt >= DB_MS) begin
+                else if (db_clr_cnt >= DB_MS - 1) begin
                     clr_clean  <= sync_clr[1];
                     db_clr_cnt <= 5'd0;
                 end else
