@@ -1,0 +1,163 @@
+Group 12 standalone final verification
+
+Verilator RTL simulation with accelerated testbench (SIM_MODE=1); production top defaults to SIM_MODE=0.
+Compiled with Verilator 5.054 --binary --timing -Wno-fatal -CFLAGS "-std=c++20" --top-module tb_top_carpark.
+PASS: Fee test ledger entered ticket at timestamp zero
+PASS: Fee quote invalid while divider is working
+PASS: Minimum normal exit fee RM2
+PASS: Fee quote invalid while divider is working
+PASS: First started hour RM2
+PASS: Fee quote invalid while divider is working
+PASS: Exactly 1 hour RM2
+PASS: Fee quote invalid while divider is working
+PASS: Start second hour RM3
+PASS: Fee quote invalid while divider is working
+PASS: Exactly two hours RM3
+PASS: Fee quote invalid while divider is working
+PASS: Third started hour RM4
+PASS: Fee quote invalid while divider is working
+PASS: Exactly six hours RM7
+PASS: Fee quote invalid while divider is working
+PASS: Seventh started hour reaches RM8 cap
+PASS: Fee quote invalid while divider is working
+PASS: Seven hours RM8 cap
+PASS: Fee quote invalid while divider is working
+PASS: Just before 24 hours RM8
+PASS: Fee quote invalid while divider is working
+PASS: Exactly 24 hours RM8
+PASS: Fee quote invalid while divider is working
+PASS: Day 2 starts at RM10
+PASS: Fee quote invalid while divider is working
+PASS: 25 hours RM10
+PASS: Fee quote invalid while divider is working
+PASS: 26th started hour RM11
+PASS: Fee quote invalid while divider is working
+PASS: Exactly 30 hours RM15
+PASS: Fee quote invalid while divider is working
+PASS: Day 2 cap reached RM16
+PASS: Fee quote invalid while divider is working
+PASS: Exactly 48 hours RM16
+PASS: Fee quote invalid while divider is working
+PASS: Day 3 starts at RM18
+PASS: Fee quote invalid while divider is working
+PASS: 135 hours RM48 (five full days plus capped remainder)
+PASS: Fee quote invalid while divider is working
+PASS: Exactly twelve days RM96
+PASS: RM99 renders as 99
+PASS: RM100 retained internally; display HI instead of an incorrect fee
+PASS: Fee clear cancels unfinished quote
+PASS: PWM outputs low during reset
+PASS: Mid-frame command does not alter current pulse
+PASS: New command latched at next PWM frame
+PASS: Open pulse completes at configured width
+PASS: Independent calibrated servo pulse widths
+PASS: Custom entry open pulse completes
+PASS: Closing warning cadence
+PASS: Optional active buzzer driven high during warning
+PASS: Active buzzer remains high without 2 kHz carrier
+PASS: Closing warning has silent interval
+PASS: Alarm cadence priority
+PASS: Rapid alarm has silent interval
+PASS: Emergency continuous carrier priority
+PASS: Reset capacity, empty ticket ledger, and selected sensor mode
+PASS: Reset: both external red lamps on, greens/amber/alarm off
+PASS: Invalid ticket 15 rejected
+PASS: Unused ticket rejected
+PASS: Ticket 0 reserved on entry grant; not counted prematurely
+PASS: Entry green and exit red illuminated
+PASS: Amber warning during final two seconds
+PASS: Entry red when close command starts
+PASS: Five-second relative gate timer (accounting for key task delay)
+PASS: Visitor entry committed exactly once
+PASS: Standby preserves ticket history
+PASS: Standby keeps external red lamps while onboard nonessential lamps sleep
+PASS: Second vehicle receives different ticket
+PASS: Recent car fee differs from long-stay car
+PASS: Exit releases ID and clears fee display
+PASS: First vehicle timestamp continues through standby
+PASS: Long-stay car fee RM48 and two decimal digits
+PASS: Released ticket ID automatically reused
+PASS: Reset capacity, empty ticket ledger, and selected sensor mode
+PASS: Simultaneous requests: exit priority, entry retained
+PASS: Pending VIP class captured despite switch change
+PASS: Sequential simultaneous transactions correct counts
+PASS: Exit request retained while entry busy
+PASS: Pending exit retains original ID; same-lane repeat not queued
+PASS: Pending exit updates correct class only
+PASS: Emergency override opens both and discards pending
+PASS: Emergency: both green open-command lamps and red alarm
+PASS: Emergency requires recovery; ledger preserved
+PASS: Normal requests blocked in recovery
+PASS: Operator confirms reconciled records without reset
+PASS: Recovery-only KEY2 removes a verified departed ID without billing
+PASS: Reset capacity, empty ticket ledger, and selected sensor mode
+PASS: Invalid ticket 15 previews --
+PASS: Exit fee overrides ticket preview
+PASS: Emergency clears quoted fee, keeps uncommitted departure ticket
+PASS: Evacuated ticket released without charge, no delayed fee appears
+PASS: Non-evacuated ticket timestamp retained through emergency and recovery
+PASS: Remaining vehicle charged for elapsed time through emergency
+PASS: Ticket preview returns after fee clears
+PASS: Reset capacity, empty ticket ledger, and selected sensor mode
+PASS: Visitor capacity independently enforced
+PASS: All 15 tickets used; FULL indicated
+PASS: Full car park rejects entry
+PASS: FULL LED remains lit during standby
+PASS: Exit wakes full standby and releases visitor bay
+PASS: SW1 manual alarm remains functional
+PASS: Alarm cancels uncompleted virtual entry
+PASS: Reset capacity, empty ticket ledger, and selected sensor mode
+PASS: SW8 cannot change latched mode during operation
+PASS: Short sensor glitch rejected
+PASS: Physical no-passage timeout cancels reservation
+PASS: Partial entry reversing before passage does not count
+PASS: Entry obstruction holds gate after timer expiry
+PASS: Obstruction extends external amber warning
+PASS: No commit until both beams clear
+PASS: Valid directional entrance passage commits once
+PASS: Physical exit cancellation keeps ticket and clears quote
+PASS: Exit obstruction holds gate and retains ticket
+PASS: Exit beam block-clear releases ticket (direction not measured)
+PASS: First authorised vehicle committed
+PASS: Second entrance-zone occupation raises tailgate alarm and holds barrier
+PASS: Physical tailgate: external alarm lamp and entry open command
+PASS: Cannot clear alarm while obstruction remains
+PASS: Possible unauthorised passage requires reconciliation
+PASS: Recovery cannot close while sensor obstructed
+PASS: Recovery confirmation preserves authorised ticket
+ALL CHECKS PASSED: 123
+- tests/tb_top_carpark.v:393: Verilog $finish
+- S i m u l a t i o n   R e p o r t: Verilator 5.54
+- Verilator: $finish at 14ms; walltime 1.135 s; speed 12.113 ms/s
+- Verilator: cpu 1.128 s on 1 threads; allocated 2 MB
+
+Lint of production top_carpark with SIM_MODE default 0, and diagnostic top: successful, no warnings in default lint output.
+- V e r i l a t i o n   R e p o r t: Verilator 5.054 2026-11-01 rev vUNKNOWN-built20261210-bbb60a4 (mod)
+- Verilator: Built from 0.255 MB sources in 9 modules, into 0.291 MB in 3 C++ files needing 0.000 MB
+- Verilator: Walltime 0.187 s (elab=0.016, cvt=0.106, bld=0.000); cpu 0.187 s on 1 threads; allocated 17.430 MB
+- V e r i l a t i o n   R e p o r t: Verilator 5.054 2026-11-01 rev vUNKNOWN-built20261210-bbb60a4 (mod)
+- Verilator: Built from 0.032 MB sources in 3 modules, into 0.029 MB in 3 C++ files needing 0.000 MB
+- Verilator: Walltime 0.062 s (elab=0.001, cvt=0.020, bld=0.000); cpu 0.062 s on 1 threads; allocated 14.000 MB
+
+Independent arithmetic model, not hardware or Verilog simulation:
+PASS: 124,213 unsigned elapsed-time model cases matched reference pricing
+              0 ms => RM2
+              1 ms => RM2
+           1000 ms => RM2
+           1001 ms => RM3
+           6000 ms => RM7
+           6001 ms => RM8
+          24000 ms => RM8
+          24001 ms => RM10
+          25000 ms => RM10
+          30001 ms => RM16
+          48000 ms => RM16
+          48001 ms => RM18
+         135000 ms => RM48
+         288000 ms => RM96
+         290000 ms => RM99
+         290001 ms => RM100
+281474976710655 ms => RM93824992240
+PASS: decimal digit model for all 100 values 00–99
+
+QSF basic static verification: all location assignments unique, files exist; no actual Quartus fitting/programming or electrical/physical checks performed.

@@ -1,0 +1,17 @@
+Function,GPIO,FPGA ball,JP1 physical pin,Direction
+Entry servo PWM,GPIO_0[0],AC18,1,output
+Exit servo PWM,GPIO_0[1],Y17,2,output
+Buzzer control,GPIO_0[2],AD17,3,output
+S1 entrance before barrier,GPIO_0[13],AE16,16,input
+S2 entrance after barrier,GPIO_0[14],AF16,17,input
+S3 exit,GPIO_0[15],AG17,18,input
+Entry green,GPIO_0[16],AA18,19,output
+Entry red,GPIO_0[17],AA19,20,output
+Exit green,GPIO_0[18],AE17,21,output
+Exit red,GPIO_0[19],AC20,22,output
+Amber closing warning,GPIO_0[20],AH19,23,output
+Red alarm,GPIO_0[21],AJ20,24,output
+3.3 V sensor power,—,—,29,supply
+5 V board power (not used for servo supply),—,—,11,supply
+Common ground,—,—,12,ground
+Common ground,—,—,30,ground
