@@ -4,7 +4,12 @@ module ext_actuators #(
     parameter [19:0] FRAME_CYCLES=(SIM_MODE==1)?20'd40:20'd1000000,
     parameter [19:0] CLOSE_CYCLES=(SIM_MODE==1)?20'd2:20'd50000,
     parameter [19:0] OPEN_CYCLES=(SIM_MODE==1)?20'd4:20'd100000,
-    parameter [13:0] BUZZ_HALF_CYCLES=(SIM_MODE==1)?4:12500
+    parameter [13:0] BUZZ_HALF_CYCLES=(SIM_MODE==1)?4:12500,
+    parameter BUZZER_ACTIVE=0,
+    parameter [19:0] ENTRY_CLOSE_CYCLES=CLOSE_CYCLES,
+    parameter [19:0] ENTRY_OPEN_CYCLES=OPEN_CYCLES,
+    parameter [19:0] EXIT_CLOSE_CYCLES=CLOSE_CYCLES,
+    parameter [19:0] EXIT_OPEN_CYCLES=OPEN_CYCLES
 )(
     input wire clk_50m, rst_n, tick_1khz,
     input wire entry_open, exit_open, alarm_trig, warn_amber, emergency,
@@ -40,6 +45,7 @@ module ext_actuators #(
                     else pattern_ms<=0;
                 end
                 if (!sound_enable) begin buzz_cnt<=0; buzzer_out<=0; end
+                else if (BUZZER_ACTIVE!=0) begin buzz_cnt<=0; buzzer_out<=1; end
                 else if (buzz_cnt>=BUZZ_HALF_CYCLES-1'b1) begin
                     buzz_cnt<=0; buzzer_out<=!buzzer_out;
                 end else buzz_cnt<=buzz_cnt+1'b1;
@@ -47,6 +53,6 @@ module ext_actuators #(
         end
     end
     // Reset explicitly disables the pulses; actual positions require calibration.
-    assign servo_entry=rst_n && frame_valid && pwm_cnt<(entry_latched?OPEN_CYCLES:CLOSE_CYCLES);
-    assign servo_exit =rst_n && frame_valid && pwm_cnt<(exit_latched ?OPEN_CYCLES:CLOSE_CYCLES);
+    assign servo_entry=rst_n && frame_valid && pwm_cnt<(entry_latched?ENTRY_OPEN_CYCLES:ENTRY_CLOSE_CYCLES);
+    assign servo_exit =rst_n && frame_valid && pwm_cnt<(exit_latched ?EXIT_OPEN_CYCLES:EXIT_CLOSE_CYCLES);
 endmodule
