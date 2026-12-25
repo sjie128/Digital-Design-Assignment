@@ -1,0 +1,17 @@
+# Simulation outputs
+*.vcd
+*.vvp
+sim_top
+obj_dir/
+
+# Quartus generated files
+db/
+incremental_db/
+output_files/
+*.sof
+*.pof
+*.qws
+*.qdf
+
+# macOS generated files
+.DS_Store
