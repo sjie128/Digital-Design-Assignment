@@ -13,7 +13,7 @@ module top_carpark #(
     wire rst_n=KEY[0];
     wire tick_1hz,tick_1khz,entry_pulse,exit_pulse,alarm_clr_pulse,tailgate_pulse;
     wire [3:0] vis_bays,vip_bays,gate_timer,transaction_id;
-    wire [4:0] fee_rm;
+    wire [47:0] fee_rm;
     wire entry_open,exit_open,warn_amber,is_full,alarm_trig,standby_en,fee_valid,denied,pending_valid;
     wire [2:0] fsm_state;
     wire car_aligned,misalign_warn;
