@@ -6,7 +6,6 @@ module display_driver (
     input wire fee_valid,
     input wire entry_open, exit_open, warn_amber, is_full, alarm_trig, standby_en,
     input wire [2:0] fsm_state,
-    input wire misalign_warn,
     input wire [3:0] transaction_id, selected_id,
     input wire preview_id, denied,
     output reg [9:0] LEDR,
@@ -17,12 +16,6 @@ module display_driver (
         SEG_E=7'b0000110, SEG_O=7'b0100011, SEG_A=7'b0001000,
         SEG_r=7'b0101111, SEG_d=7'b0100001, SEG_t=7'b0000111,
         SEG_H=7'b0001001, SEG_I=7'b1111001;
-    reg [24:0] blink_cnt;
-    always @(posedge clk_50m or negedge rst_n) begin
-        if (!rst_n) blink_cnt <= 0;
-        else blink_cnt <= blink_cnt+1'b1;
-    end
-    wire flash_pulse=blink_cnt[24];
     function [6:0] seg_hex;
         input [3:0] val;
         case(val)
@@ -62,10 +55,10 @@ module display_driver (
         HEX5=seg_hex(vis_bays); HEX4=seg_hex(vip_bays);
         HEX3=BLANK; HEX2=BLANK; HEX1=DASH; HEX0=BLANK;
         LEDR=10'd0;
-        // Preserve existing LED assignments, including shared AI/closing LED4.
+        // Preserve onboard LED assignments; LED4 is now closing warning only.
         LEDR[0]=entry_open; LEDR[1]=!entry_open;
         LEDR[2]=exit_open; LEDR[3]=!exit_open;
-        LEDR[4]=warn_amber | (misalign_warn & flash_pulse);
+        LEDR[4]=warn_amber;
         LEDR[5]=is_full; LEDR[6]=alarm_trig; LEDR[9:7]=fsm_state;
         if (standby_en) begin
             HEX5=BLANK; HEX4=BLANK; HEX3=BLANK; HEX2=BLANK; HEX1=BLANK; HEX0=BLANK;
