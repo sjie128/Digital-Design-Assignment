@@ -12,7 +12,7 @@ module carpark_core #(
     input wire [3:0] selected_id,
     input wire physical_mode, s1, s2, s3,
     output wire [3:0] vis_bays, vip_bays, gate_timer,
-    output wire [4:0] fee_rm,
+    output wire [47:0] fee_rm,
     output wire fee_valid,
     output wire entry_open, exit_open, warn_amber, is_full, alarm_trig, standby_en,
     output wire [2:0] fsm_state,
