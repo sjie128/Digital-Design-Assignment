@@ -2,7 +2,7 @@
 module display_driver (
     input wire clk_50m, rst_n, tick_1hz,
     input wire [3:0] vis_bays, vip_bays, gate_timer,
-    input wire [4:0] fee_rm,
+    input wire [47:0] fee_rm,
     input wire fee_valid,
     input wire entry_open, exit_open, warn_amber, is_full, alarm_trig, standby_en,
     input wire [2:0] fsm_state,
@@ -15,7 +15,8 @@ module display_driver (
     localparam [6:0] BLANK=7'b1111111, DASH=7'b0111111,
         SEG_F=7'b0001110, SEG_U=7'b1000001, SEG_L=7'b1000111,
         SEG_E=7'b0000110, SEG_O=7'b0100011, SEG_A=7'b0001000,
-        SEG_r=7'b0101111, SEG_d=7'b0100001, SEG_t=7'b0000111;
+        SEG_r=7'b0101111, SEG_d=7'b0100001, SEG_t=7'b0000111,
+        SEG_H=7'b0001001, SEG_I=7'b1111001;
     reg [24:0] blink_cnt;
     always @(posedge clk_50m or negedge rst_n) begin
         if (!rst_n) blink_cnt <= 0;
@@ -34,14 +35,28 @@ module display_driver (
             default:seg_hex=DASH;
         endcase
     endfunction
+    // The two fee/ticket digits can display all decimal values 00..99.
+    // This function is only called with a value within that range.
+    function [3:0] tens_digit;
+        input [6:0] value;
+        integer n;
+        begin
+            tens_digit=0;
+            for (n=1; n<=9; n=n+1)
+                if ({25'd0,value}>=n*32'd10) tens_digit=n[3:0];
+        end
+    endfunction
     function [6:0] decimal_tens;
-        input [4:0] value;
-        begin decimal_tens=seg_hex(value>=10 ? 4'd1 : 4'd0); end
+        input [6:0] value;
+        begin decimal_tens=seg_hex(tens_digit(value)); end
     endfunction
     function [6:0] decimal_ones;
-        input [4:0] value;
-        reg [4:0] ones;
-        begin ones=value>=10 ? value-5'd10 : value; decimal_ones=seg_hex(ones[3:0]); end
+        input [6:0] value;
+        reg [6:0] ones;
+        begin
+            ones=value-({3'd0,tens_digit(value)}*7'd10);
+            decimal_ones=seg_hex(ones[3:0]);
+        end
     endfunction
     always @(*) begin
         HEX5=seg_hex(vis_bays); HEX4=seg_hex(vip_bays);
@@ -62,16 +77,25 @@ module display_driver (
             HEX1=SEG_A;
         end else if (fsm_state==3'd1) begin
             HEX1=SEG_E; HEX0=seg_hex(gate_timer);
-            HEX3=decimal_tens({1'b0,transaction_id}); HEX2=decimal_ones({1'b0,transaction_id});
+            HEX3=decimal_tens({3'b000,transaction_id}); HEX2=decimal_ones({3'b000,transaction_id});
         end else if (fsm_state==3'd2) begin
             HEX1=SEG_O; HEX0=seg_hex(gate_timer);
-            if (fee_valid) begin HEX3=decimal_tens(fee_rm); HEX2=decimal_ones(fee_rm); end
+            if (fee_valid) begin
+                if (fee_rm > 48'd99) begin
+                    // Two displays cannot show a three-digit fee. Do not
+                    // wrap or falsely cap it at 99; show HI (approx. H1).
+                    HEX3=SEG_H; HEX2=SEG_I;
+                end else begin
+                    HEX3=decimal_tens(fee_rm[6:0]);
+                    HEX2=decimal_ones(fee_rm[6:0]);
+                end
+            end
         end else if (denied) begin
             HEX1=SEG_d;
         end else if (preview_id) begin
             HEX1=SEG_t;
             if (selected_id!=15) begin
-                HEX3=decimal_tens({1'b0,selected_id}); HEX2=decimal_ones({1'b0,selected_id});
+                HEX3=decimal_tens({3'b000,selected_id}); HEX2=decimal_ones({3'b000,selected_id});
             end else begin HEX3=DASH; HEX2=DASH; end
         end else if (is_full) begin
             HEX5=SEG_F; HEX4=SEG_U; HEX3=SEG_L; HEX2=SEG_L; HEX1=BLANK;
