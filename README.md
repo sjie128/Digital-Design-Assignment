@@ -126,3 +126,72 @@ git commit -m "Refine car park control, ticket fees, gate sensing and standby"
 git push -u origin HEAD
 ```
 If you modified the existing QSF, stage it too before committing. Open a pull request only after Quartus and physical hardware checks. Do not commit generated sim binaries, VCDs, Quartus db or output_files.
+
+
+# Group 12 — Rolling 24-hour tariff amendment
+Based on the 24 December Group12_Core_Refinement package (not a live checkout of your GitHub branch).
+
+## Install (apply all four files together)
+1. In VS Code, make sure you are on your refinement branch; commit or back up your current changes.
+2. Compare BASELINE_SHA256.txt or open the provided tariff_changes.patch if the branch has changed since the previous package.
+3. Replace these four existing synthesis files with the same-named files in replacements/:
+   - bay_counter.v (fee calculation and full 48-bit fee register)
+   - carpark_core.v (fee wire width only)
+   - top_carpark.v (fee wire width only)
+   - display_driver.v (00–99 decimal display; HI for 100+)
+4. Keep core_fsm.v, clk_input_cond.v, ext_actuators.v, ai_sensor_uart.v, all Python/AI files, and the existing QSF/SDC unchanged.
+5. If using Quartus, make sure the project points to the updated files, with top_carpark as the top-level entity, SIM_MODE=0 and the existing device/pin assignments. Recompile, then program the new SOF.
+6. The replacement testbench in tests/ is simulation-only. Do not add it to the FPGA synthesis sources. It replaces the previous simulation testbench when running regression tests.
+
+Optional alternative to copying: if the four files sit in the root of your Git repo and still match the prior package, run git apply --check /path/to/tariff_changes.patch. If successful, git apply /path/to/tariff_changes.patch. Do not both patch and copy.
+
+## Agreed tariff
+1 real second (1000 ms) = 1 simulated parking hour. Each vehicle's confirmed entry timestamp starts its rolling daily period, so no RTC/midnight is needed. RM2 first started hour, RM1 per subsequent started hour, capped at RM8 for that 24-hour period. Each new 24-hour block starts a fresh charge. Minimum RM2 for normal exit even for zero elapsed time.
+
+Exact boundary examples:
+| elapsed real seconds | fee RM |
+| --- | --- |
+| 0–1.000 | 2 |
+| >1.000–2.000 | 3 |
+| 6.000 | 7 |
+| >6.000–24.000 | 8 |
+| >24.000–25.000 | 10 |
+| >29.000–30.000 | 15 |
+| >30.000–48.000 | 16 |
+| >48.000–49.000 | 18 |
+| 135.000 | 48 |
+| 288.000 (12 days) | 96 |
+| 290.000 | 99 |
+| >290.000–291.000 | 100 |
+
+The formula is 8 * floor(elapsed_ms / 24000) plus a partial-day fee. For a nonzero remainder the partial-day fee is min(8, 1 + ceil(remainder_ms / 1000)); at zero remainder it is zero. Exact day boundaries do NOT start a new fee. The elapsed duration is frozen at the original valid exit request, including when queued behind an entrance operation. The divider computes it over 48 FPGA clocks (~0.96 microseconds), not 48 simulation hours. It does not stop the global clock or the gate FSM.
+
+HEX3:HEX2 show normal fee 00–99 during exit, and HI (approximately H1) for fees >=100. The full computed fee is retained in the internal 48-bit register until fee_clear; this is not a global RM99 cap. With SW6 ON, valid ticket preview returns when the exit finishes; with SW6 OFF the previous display priorities are retained. Ticket 15 intentionally previews -- and is invalid. Bay count and ticket allocation remain unchanged.
+
+## Unchanged behavior
+- SW8=0 at reset: board-only mode, SW1 simulates tailgating during an entrance operation.
+- SW8=1 at reset: physical mode, S1/S2 automatic passage/tailgate detection; SW1 is still manual backup.
+- No queue for repeated same-lane entry requests. One opposite-lane pending request preserved.
+- SW9 emergency opens both barriers. On clearing SW9 enter operator recovery.
+- During recovery use SW5:2 to select a verified departed active ticket and KEY2 to release it without fee. KEY3 confirms reconciliation after sensors are clear. Fees waived for evacuated vehicles; still-parked vehicles retain entry timestamps and pay normally on later ordinary exit. An in-flight fee quote is cleared on emergency/recovery.
+- AI and physical sensor logic unchanged. No AI hardware, UART, Bluetooth, or other proposed sensor refinements in this amendment.
+
+## Verification and next lab test
+The Python reference check in tests/verify_tariff_model.py verifies the equivalent shift/subtract arithmetic and decimal digits against independent formulae. It is not HDL simulation. No Verilog simulator was installed in the current execution environment; attempts to obtain one were unavailable. The updated self-checking RTL testbench is supplied but not executed; Quartus compilation, fitting and hardware verification are still required. The previous core package was already simulated and hardware-tested by you; that does not constitute a new test of this tariff amendment.
+
+To simulate, from a directory containing the four updated Verilog files plus the three unchanged core files and ai_sensor_uart.v, and the new tb_top_carpark.v:
+  iverilog -g2012 -s tb_top_carpark -o sim_tariff top_carpark.v clk_input_cond.v carpark_core.v core_fsm.v bay_counter.v display_driver.v ext_actuators.v ai_sensor_uart.v tb_top_carpark.v
+  vvp sim_tariff
+Alternatively:
+  verilator --binary --timing --top-module tb_top_carpark -Wno-fatal top_carpark.v clk_input_cond.v carpark_core.v core_fsm.v bay_counter.v display_driver.v ext_actuators.v ai_sensor_uart.v tb_top_carpark.v
+  ./obj_dir/Vtb_top_carpark
+
+For board-only test, start SW8=0, SW0=0, SW9=0, SW1=0 and reset the empty system. Enter ticket 00 with KEY1; start timing from the confirmed virtual entry (when available bays decrease), not from the key press. Select SW5:2=0000, and press KEY2 when target elapsed time is reached. Wait for the exit cycle to complete before the next entry. For easy manual tests, avoid exact second/day boundaries:
+- about 0.8 s after confirmed passage (allow ~0.5 s settling): RM2
+- about 2.5 s: RM4
+- about 10 s: RM8
+- about 24.5 s: RM10
+- about 31 s: RM16
+- about 48.5 s: RM18
+- about 135 s: RM48
+Check SW6 preview returns after the exit; verify with a second active ticket and standby. Trigger emergency during a normal exit, confirm fee clears, reconcile one verified evacuated ticket, then exit a remaining ticket normally. Check SW1 still triggers the manual alarm and KEY3 clears it after clearance. A real stopwatch or key timing introduces uncertainty; the supplied testbench checks exact boundaries.
