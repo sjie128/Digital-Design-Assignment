@@ -1,7 +1,13 @@
 `timescale 1ns / 1ps
 module top_carpark #(
     parameter SIM_MODE=0, // real board MUST use 0
-    parameter SENSOR_ACTIVE_LOW=1 // verify actual selected sensor module polarity
+    parameter SENSOR_ACTIVE_LOW=1, // verify actual selected sensor module polarity
+    parameter BUZZER_ACTIVE=0,     // 0 passive 2 kHz carrier; 1 rated active buzzer
+    parameter [19:0] ENTRY_CLOSE_US=20'd1000,
+    parameter [19:0] ENTRY_OPEN_US =20'd2000,
+    parameter [19:0] EXIT_CLOSE_US =20'd1000,
+    parameter [19:0] EXIT_OPEN_US  =20'd2000,
+    parameter [13:0] CLOSE_SETTLE_MS=14'd500
 )(
     input wire CLOCK_50,
     input wire [3:0] KEY,
@@ -16,7 +22,6 @@ module top_carpark #(
     wire [47:0] fee_rm;
     wire entry_open,exit_open,warn_amber,is_full,alarm_trig,standby_en,fee_valid,denied,pending_valid;
     wire [2:0] fsm_state;
-    wire car_aligned,misalign_warn;
 
     // Synchronise switches; ticket class/ID are sampled when a request is accepted.
     reg [9:0] sw_meta, sw_sync;
@@ -63,7 +68,7 @@ module top_carpark #(
         .entry_pulse(entry_pulse),.exit_pulse(exit_pulse),
         .alarm_clr_pulse(alarm_clr_pulse),.tailgate_pulse(tailgate_pulse)
     );
-    carpark_core #(.MAX_VIS(4'd10),.MAX_VIP(4'd5),.GATE_TIME(4'd5),.IDLE_TIMEOUT(5'd15)) u_core (
+    carpark_core #(.MAX_VIS(4'd10),.MAX_VIP(4'd5),.GATE_TIME(4'd5),.IDLE_TIMEOUT(5'd15),.CLOSE_SETTLE_MS(CLOSE_SETTLE_MS)) u_core (
         .clk_50m(CLOCK_50),.rst_n(rst_n),.tick_1hz(tick_1hz),.tick_1khz(tick_1khz),
         .entry_pulse(entry_pulse & mode_ready),.exit_pulse(exit_pulse & mode_ready),
         .alarm_clr_pulse(alarm_clr_pulse),.vip_sw(sw_sync[0]),.tailgate_pulse(tailgate_pulse),
@@ -79,32 +84,34 @@ module top_carpark #(
         .vis_bays(vis_bays),.vip_bays(vip_bays),.gate_timer(gate_timer),.fee_rm(fee_rm),.fee_valid(fee_valid),
         .entry_open(entry_open),.exit_open(exit_open),.warn_amber(warn_amber),
         .is_full(is_full),.alarm_trig(alarm_trig),.standby_en(standby_en),.fsm_state(fsm_state),
-        .misalign_warn(misalign_warn),.transaction_id(transaction_id),
+        .transaction_id(transaction_id),
         .selected_id(sw_sync[5:2]),.preview_id(sw_sync[6]),.denied(denied),
         .LEDR(LEDR),.HEX0(HEX0),.HEX1(HEX1),.HEX2(HEX2),.HEX3(HEX3),.HEX4(HEX4),.HEX5(HEX5)
     );
-    ext_actuators #(.SIM_MODE(SIM_MODE)) u_mods_io (
+    ext_actuators #(
+        .SIM_MODE(SIM_MODE),.BUZZER_ACTIVE(BUZZER_ACTIVE),
+        .ENTRY_CLOSE_CYCLES(SIM_MODE==1 ? 20'd2 : ENTRY_CLOSE_US*20'd50),
+        .ENTRY_OPEN_CYCLES (SIM_MODE==1 ? 20'd4 : ENTRY_OPEN_US *20'd50),
+        .EXIT_CLOSE_CYCLES (SIM_MODE==1 ? 20'd2 : EXIT_CLOSE_US *20'd50),
+        .EXIT_OPEN_CYCLES  (SIM_MODE==1 ? 20'd4 : EXIT_OPEN_US  *20'd50)
+    ) u_mods_io (
         .clk_50m(CLOCK_50),.rst_n(rst_n),.tick_1khz(tick_1khz),
         .entry_open(entry_open),.exit_open(exit_open),.alarm_trig(alarm_trig),
         .warn_amber(warn_amber),.emergency(sw_sync[9]),
         .servo_entry(GPIO_0[0]),.servo_exit(GPIO_0[1]),.buzzer_out(GPIO_0[2])
     );
 
-    // 4-Ultrasonic Sensor Polling + 9600-Baud UART Link to Python AI
-    ai_sensor_uart #(
-        .SIM_MODE (SIM_MODE)
-    ) u_ai_link (
-        .clk_50m       (CLOCK_50),
-        .rst_n         (rst_n),
-        .active_en     ((vis_bays < 4'd10) || (vip_bays < 4'd5)),
-        .us_trig       ({GPIO_0[11], GPIO_0[9], GPIO_0[7], GPIO_0[5]}),
-        .us_echo       ({GPIO_0[12], GPIO_0[10], GPIO_0[8], GPIO_0[6]}),
-        .uart_tx       (GPIO_0[3]),
-        .uart_rx       (GPIO_0[4]),
-        .car_aligned   (car_aligned),
-        .misalign_warn (misalign_warn)
-    );
+    // Six external model LEDs; active HIGH through individual series resistors.
+    // These indicate commanded gate positions, not measured servo angles.
+    // Keep red closed-gate lamps visible in standby; onboard display still sleeps.
+    assign GPIO_0[16] = rst_n && entry_open;   // entry green
+    assign GPIO_0[17] = !rst_n || !entry_open;  // entry red
+    assign GPIO_0[18] = rst_n && exit_open;    // exit green
+    assign GPIO_0[19] = !rst_n || !exit_open;   // exit red
+    assign GPIO_0[20] = rst_n && warn_amber;   // common amber closing warning
+    assign GPIO_0[21] = rst_n && alarm_trig;   // red alarm/recovery indicator
 
-    // GPIO_0[13:15] are new INPUTS; never drive them from the FPGA.
-    assign GPIO_0[35:13]=23'bz;
+    // Reserve AI pins without driving them. 13..15 are IR inputs.
+    assign GPIO_0[15:3] = 13'bz;
+    assign GPIO_0[35:22] = 14'bz;
 endmodule
